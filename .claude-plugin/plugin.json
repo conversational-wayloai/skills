@@ -1,0 +1,10 @@
+{
+  "name": "waylo-voice",
+  "version": "0.1.0",
+  "description": "Waylo Voice skills and MCP server: give an AI agent a phone line that answers calls, places calls, and reports what was said.",
+  "author": { "name": "Waylo Voice" },
+  "homepage": "https://docs.waylovoice.ai/",
+  "documentationUrl": "https://docs.waylovoice.ai/mcp-server",
+  "repository": "https://github.com/conversational-wayloai/skills",
+  "keywords": ["voice", "phone", "calls", "telephony", "waylo-voice"]
+}

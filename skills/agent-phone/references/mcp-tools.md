@@ -1,0 +1,45 @@
+# Waylo Voice tools for a phone line
+
+The tools of the Waylo Voice MCP server this skill uses. Each tool's own description carries its access rule and full schema.
+
+## Account
+
+- **getCurrentUser**: the person, the Organization you act in, their role there, and every Organization they belong to.
+- **getTenantMe**: the Organization you act in, with its `businessInformation` and `termsAcceptance`. Read only: an owner sets both in the web app.
+- **requestTenantSwitch**: ask to act in another Organization (`tenantId`). Returns an `approvalUrl` for the person to approve.
+- **getApprovalRequest**: the outcome of a switch request.
+- **listWorkspaces**: the workspaces the person can reach.
+- **getWorkspace**: one workspace, with its `callPolicy` and `retention.effectiveDays`.
+
+## Agents
+
+- **listAgents** / **getAgent**: the agents, or one agent with its tools and disclosures.
+- **createAgent**: `workspaceId`, `name`, `greeting`, `systemPrompt`, `sttProvider`/`sttModel`, `llmProvider`/`llmModel`, `ttsProvider`/`ttsModel`/`ttsVoiceId`; optional `disclosures`, `language`, `timezone`.
+- **updateAgent**: change part of an agent. `toolIds` replaces the whole tool set; `disclosures` changes only the call types sent; `runtimeConfig`, when sent, replaces all of it.
+- **getProviderCatalog**: the models and voices an agent can use.
+
+## Hanging up and transfers
+
+- **createTool** with `type: "end_call"`: `workspaceId`, `name`, `description`, `callMode` (`any`, `talk`, `inbound` or `outbound`), `config: { closingMessages: [...] }` (`config: {}` uses "Thank you for calling. Goodbye."). Use the description in SKILL.md.
+- **createTool** with `type: "transfer_call"`: `workspaceId`, `name`, `description` (required: when to transfer), `config: { phoneNumber, handoffMessage? }` (`phoneNumber` a US E.164 number; `handoffMessage` up to 500 characters). Only for calls the agent answers.
+- **assignAgentTool** / **unassignAgentTool**: attach a tool to an agent, or remove it.
+
+## Phone numbers
+
+- **getPhoneNumberPurchaseSettings**: whether numbers can be bought.
+- **searchAvailablePhoneNumbers**: US local numbers in an `areaCode`, with `monthlyPrice`.
+- **purchasePhoneNumber**: buy a number into the workspace, optionally assigned to `agentId`. Charged monthly.
+- **listPhoneNumbers** / **getPhoneNumber**: numbers with their assigned agent.
+- **updatePhoneNumber**: rename a number, or assign or unassign its agent (`agentId`, `null` to unassign).
+- **releasePhoneNumber**: give a number back. It cannot be undone.
+- **listTelephonyConnections** / **resyncTelephonyConnection**: the Waylo Voice phone connection, and its repair.
+
+## Calls
+
+- **createCall**: place a call. See SKILL.md for the body.
+- **listSessions** / **getSession**: calls with their status, `endReason`, transcript and usage.
+- **listTranscripts**: one call's transcript.
+- **getSessionEvents**: one call's events, transfer tries included. Workspace admins only.
+- **addSessionContext**: hand the agent of a live call information that came up after it was placed (`source`, required: `person` or `server`).
+- **sayInSession**: have the agent of a live call say a line.
+- **endSession**: end a call, or cancel one still ringing (`reason` required).

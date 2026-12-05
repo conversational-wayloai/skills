@@ -1,0 +1,14 @@
+{
+  "name": "waylo-voice",
+  "owner": {
+    "name": "Waylo Voice"
+  },
+  "description": "Waylo Voice plugins for Claude Code.",
+  "plugins": [
+    {
+      "name": "waylo-voice",
+      "source": "./",
+      "description": "Waylo Voice skills and MCP server: give an AI agent a phone line that answers calls, places calls, and reports what was said."
+    }
+  ]
+}
