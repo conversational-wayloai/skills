@@ -6,5 +6,8 @@
   "homepage": "https://docs.waylovoice.ai/",
   "documentationUrl": "https://docs.waylovoice.ai/mcp-server",
   "repository": "https://github.com/conversational-wayloai/skills",
+  "license": "MIT",
+  "privacyPolicyUrl": "https://waylovoice.ai/privacy",
+  "icon": ".claude-plugin/icon.png",
   "keywords": ["voice", "phone", "calls", "telephony", "waylo-voice"]
 }
