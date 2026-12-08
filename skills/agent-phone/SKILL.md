@@ -15,7 +15,7 @@ You work through the Waylo Voice MCP server, acting as the person who signed in.
    - Confirming the email adds $10 of starting credit, once per inbox. Without enough credit, buying a number and placing calls are refused, and so are the calls people make to the number: those end with no session and no reason shown to anyone. If they get no credit, they can buy some in the web app.
 2. **Connect.** The Claude Code plugin brings the MCP server (`waylo-voice`). If no Waylo Voice tools are available, ask the person to add the remote MCP server `https://api.waylovoice.ai/mcp` to their agent, following https://docs.waylovoice.ai/mcp-server/connect. The person must be signed in to the web app; the first tool call opens a browser page: "Connect …", with Allow and Deny. They choose Allow, and pick the Organization if they belong to several.
 3. **Check where you act.** `getCurrentUser` returns the person, the Organization you act in, their role, and every Organization they belong to. A new account has one Organization, where they are the owner, and one workspace, "Default". Get its id with `listWorkspaces`.
-4. **Switching Organization.** `requestTenantSwitch` returns an `approvalUrl`. Show it to the person; nothing changes until they approve it. Read the outcome with `getApprovalRequest`.
+4. **Switching Organization.** `requestTenantSwitch` needs the person's approval; nothing changes until they give it. Some clients show the approval link themselves and return the outcome when the call completes. Otherwise the result carries an `approvalUrl`: show it to the person, and read the outcome with `getApprovalRequest`. If the person declines or dismisses the prompt, the request is denied: to try again, make a new request.
 
 ## How it fits together
 
@@ -64,7 +64,8 @@ Organization
    - Waylo Voice checks every hang-up and refuses it unless the caller sounds finished; the call then stays open. A yes to a question usually counts as an answer, so a prompt that ends the call on the confirmation is refused, and the caller hears a pause. Never tell the agent to stay silent before hanging up.
 3. **Put callers through to a person, only if the person wants it.** A `transfer_call` tool lets the agent hand a caller to a phone number, such as the person's own phone.
    - Ask the person for the number and when the agent should put a caller through. That phone rings every time it does.
-   - Create it with `createTool`, then attach it with `assignAgentTool`:
+   - Ask whether they want to be briefed first. A `cold` transfer (the default) puts the caller straight through. A `warm` one rings them while the caller waits, has the agent brief them, then connects the two.
+   - Create it with `createTool`, then attach it with `assignAgentTool`. A cold one:
 
      ```json
      {
@@ -77,10 +78,13 @@ Organization
      ```
 
      `description` is required and says when to transfer; put the same rule in the agent's prompt. `handoffMessage` (up to 500 characters) is optional: without it, the agent says a short line of its own. The tool is for calls the agent answers only.
+
+     A warm one adds `mode` and what the brief says: `"config": { "phoneNumber": "+14155550123", "mode": "warm", "briefSource": "summary" }` has the agent sum up the call; `"briefSource": "message"` with `"briefMessage": "…"` (up to 500 characters) says that line as written. A summary can add things that didn't happen, especially after a short call: use `message` when the person needs exact wording.
    - It works only on calls to a number bought through Waylo Voice: never on calls the agent places, nor on web or dashboard test sessions.
    - The number must be a US number. Emergency, premium and unpriced numbers are refused when the tool is created (`403 BLOCKED_DESTINATION`). A number that is active in Waylo Voice, in any Organization, is accepted, but every transfer to it fails.
    - The number rings for up to 60 seconds. When it is busy, nobody answers or the transfer fails, the caller stays with the agent, which tells them. A call tries at most 3 times.
-   - When the person answers, the call leaves Waylo Voice: the session ends `transferred`, and the transcript stops there. The person who answers sees the caller's number.
+   - Cold: when the person answers, the call leaves Waylo Voice: the session ends `transferred`, and the transcript stops there. The person who answers sees the caller's number.
+   - Warm: the person sees the agent's Waylo Voice number, not the caller's. The caller waits while the phone rings and the agent briefs the person (up to 30 seconds), then the two are connected. The session ends `transferred` and the transcript stops there, but the call stays in Waylo Voice until one of them hangs up, and the connected minutes are charged like the call's. `endSession` hangs up both. A warm transfer is refused while a person has taken over the call.
 4. **Get a number.** Ask the person before buying: a number is charged every month until it is released. If a renewal leaves the balance below zero, the number is held and its calls are refused while the balance is short; still unpaid at the next renewal, the number is released and lost.
    - `getPhoneNumberPurchaseSettings`: `enabled` must be `true`.
    - `searchAvailablePhoneNumbers` with a US `areaCode` returns numbers with their `monthlyPrice`. Quote that price to the person. Busy area codes are often sold out: when one returns nothing, try a few others before going back to the person, and say which ones had numbers.
@@ -185,9 +189,9 @@ Before a sales call:
 
 ### Follow the call
 
-1. Poll about every 5 seconds: `getSession` for the `status`, and `listTranscripts` with `cursor` set to the `id` of the last line you read for the new lines (no `cursor` on the first read).
-2. `pending` is dialing or ringing; `active` is connected. Stop at `completed` or `failed`: neither changes again. Never place the call again because you are still waiting.
-3. Read `listTranscripts` once more after it ends, until a read returns no lines: the last ones can be stored late.
+1. Call `waitForTranscripts` with the session id, and `cursor` set to the `nextCursor` of the previous answer (no `cursor` on the first call). It answers at once with the new lines in `items`, or waits up to `wait` seconds (25 by default) for one. Call it again until `complete` is `true`.
+2. `status` is `pending` while dialing or ringing and `active` once connected. Don't stop at `completed` or `failed`: the last lines are stored a few seconds after the end, and only `complete` says they are all in. Never place the call again because you are still waiting.
+3. Follow each call with one loop at a time.
 4. Report to the person:
    - whether the call was answered, and how it ended. `busy`, `no_answer`, `rejected`, `invalid_number` and `cancelled` mean nobody was reached; say which.
    - the answer to what the call was for, in the callee's words where they matter, and anything still open.
@@ -206,7 +210,7 @@ Messages are only in the transcripts, which are deleted within 7 days. When the 
 
 1. `listSessions` with `workspaceId`, `agentId` and `from` (the last check, or 7 days back), page by page until you have read every page. Keep the ones with `direction: "inbound"`.
 2. `listTranscripts` for each.
-3. Report the caller's name, callback number, message and urgency. A session with `endReason: "transferred"` was put through to a person (the number in the agent's `transfer_call` tool): say so, and report what was said before. When the caller said "this number", report the session's `fromAddress`. If the person transfers calls to this line from another number, say that it may be the transferring number, not the caller's.
+3. Report the caller's name, callback number, message and urgency. A session with `endReason: "transferred"` was put through to a person (the number in the agent's `transfer_call` tool): say so, and report what was said before. A line with `audience: "person"` is a warm transfer's brief to that person, which the caller didn't hear. When the caller said "this number", report the session's `fromAddress`. If the person transfers calls to this line from another number, say that it may be the transferring number, not the caller's.
 
 ## Reading what happened
 
@@ -215,8 +219,9 @@ Messages are only in the transcripts, which are deleted within 7 days. When the 
 - `listTranscripts`: the transcript alone, oldest first.
 - `listSessions`: filter by `agentId`, `phoneNumberId`, `status`, and a `from`/`to` time window.
 - `endReason: "caller_goodbye"` is also what a call ended by the agent's `end_call` reports.
-- `endReason: "transferred"`: the agent put the caller through to a person, and the call left Waylo Voice.
-- `getSessionEvents` (workspace admins only) shows each transfer try: `transfer_started`, then `transfer_connected` or `transfer_failed` with a `code` of `no_answer`, `busy`, `refused` or `failed`.
+- `endReason: "transferred"`: the agent put the caller through to a person. A cold transfer left Waylo Voice; a warm one stays connected through Waylo Voice until one of them hangs up.
+- A transcript line with `audience: "person"` is a warm transfer's brief, heard only by the person who answered.
+- `getSessionEvents` (workspace admins only) shows each transfer try: `transfer_started`, then `transfer_connected` or `transfer_failed` with a `code` of `no_answer`, `busy`, `refused` or `failed`. A warm one adds `transfer_answered` before `transfer_connected`, and `transfer_ended` when the connected call ends, with a `code` of `caller_hangup`, `person_hangup`, `room_closed`, `max_duration` or `client_end`.
 - `endReason: "caller_objected"`: the other side objected to talking to an AI or to the call being recorded or transcribed. The agent ends the call, and what they say from then on is not kept, so the transcript can stop there.
 
 ## Rules
@@ -238,7 +243,8 @@ Messages are only in the transcripts, which are deleted within 7 days. When the 
 - **`403 BLOCKED_DESTINATION`, other reasons:** emergency and premium numbers, numbers outside the US and Canada, and Alaska and Canada (`unpriced`) cannot be called.
 - **`403` when changing a workspace's `callPolicy`:** the person's role doesn't allow it. An Organization owner or admin can change it; its `doNotCall` list takes only an API key.
 - **`402`:** too little credit for the purchase or the call, or too many calls at once; read the message. For credit, the person adds some in the web app. Credit doesn't lift the call limit: wait for a call to end. The limit refuses calls to the number too.
-- **`429` on `createCall`:** too many requests, or the Organization started a call too recently. Nothing was created, so a retry is not a duplicate: wait the `Retry-After` seconds, then place the call again.
+- **`429` on `createCall`:** the Organization started a call too recently. Nothing was created, so a retry is not a duplicate: wait the seconds the message gives, then place the call again.
+- **`429` on `waitForTranscripts`:** too many follows are open, on that call or by you. Wait the seconds the message gives, then call it again with the same `cursor`.
 - **`400` on `instructionsMode`:** `replace` needs `instructions`.
 - **`403` "An owner of this Organization must accept the Terms of Service before placing calls.":** an owner signs in to the web app and accepts them from the "Accept the Terms of Service" notice ("Review and accept"). Place the call once `getTenantMe` shows `termsAcceptance`.
 - **`403` "Add your business information (legal name, address and purpose) before placing calls.":** an owner of the Organization adds it in the web app (step 5 of the setup). Place the call once `getTenantMe` shows it.
