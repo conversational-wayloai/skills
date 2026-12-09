@@ -22,6 +22,7 @@ The tools of the Waylo Voice MCP server this skill uses. Each tool's own descrip
 
 - **createTool** with `type: "end_call"`: `workspaceId`, `name`, `description`, `callMode` (`any`, `talk`, `inbound` or `outbound`), `config: { closingMessages: [...] }` (`config: {}` uses "Thank you for calling. Goodbye."). Use the description in SKILL.md.
 - **createTool** with `type: "transfer_call"`: `workspaceId`, `name`, `description` (required: when to transfer), `config: { phoneNumber, handoffMessage?, mode?, briefSource?, briefMessage? }` (`phoneNumber` a US E.164 number; `handoffMessage` up to 500 characters; `mode` `cold` (default) or `warm`; `briefSource` `summary` or `message`, required for `warm` only; `briefMessage` up to 500 characters, required with `message` only). Only for calls the agent answers.
+- **createTool** with `type: "agent_handoff"`: `workspaceId`, `name`, `description` (required: when to hand off), `config: { targetAgentId, handoffMessage?, playGreeting? }` (`targetAgentId` another agent in the same workspace, which carries on the same conversation; `handoffMessage` up to 500 characters, omit to let the agent word it, `""` says nothing; `playGreeting` (default `false`): `true` has the receiving agent say its greeting as it takes over). Optional `callMode`, default `any`. During a call, a handoff is refused when the target is missing or inactive or is the same agent, either agent uses a custom LLM, a person has taken over the call, another handoff is in progress, the call already had 5 handoffs, an order is open, the call is ending or being transferred, or a request the agent made is still waiting for its answer.
 - **assignAgentTool** / **unassignAgentTool**: attach a tool to an agent, or remove it.
 
 ## Phone numbers
@@ -37,7 +38,7 @@ The tools of the Waylo Voice MCP server this skill uses. Each tool's own descrip
 ## Calls
 
 - **createCall**: place a call. See SKILL.md for the body.
-- **listSessions** / **getSession**: calls with their status, `endReason`, transcript and usage.
+- **listSessions** / **getSession**: calls with their status, `endReason` and `handoffs` (every transfer to another agent, oldest first); `getSession` adds the transcript and usage.
 - **listTranscripts**: one call's transcript.
 - **waitForTranscripts**: follow a call's transcript as it is stored (`cursor`, `wait` up to 25 seconds). Returns `items`, `status`, `complete` and `nextCursor`; `complete: true` ends a follow.
 - **getSessionEvents**: one call's events, transfer tries included. Workspace admins only.

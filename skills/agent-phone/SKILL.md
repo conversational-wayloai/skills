@@ -23,7 +23,7 @@ You work through the Waylo Voice MCP server, acting as the person who signed in.
 Organization
 └── Workspace
     ├── Agent          name, prompt, greeting, voice, models, disclosures, tools
-    ├── Tool           end_call: lets the agent hang up; transfer_call: puts a caller through to a phone number
+    ├── Tool           end_call: lets the agent hang up; transfer_call: puts a caller through to a phone number; agent_handoff: passes the call to another agent
     ├── Phone number   bought through Waylo Voice; one assigned agent answers it
     └── Session        one call: status, transcript, events, usage
 ```
@@ -85,6 +85,11 @@ Organization
    - The number rings for up to 60 seconds. When it is busy, nobody answers or the transfer fails, the caller stays with the agent, which tells them. A call tries at most 3 times.
    - Cold: when the person answers, the call leaves Waylo Voice: the session ends `transferred`, and the transcript stops there. The person who answers sees the caller's number.
    - Warm: the person sees the agent's Waylo Voice number, not the caller's. The caller waits while the phone rings and the agent briefs the person (up to 30 seconds), then the two are connected. The session ends `transferred` and the transcript stops there, but the call stays in Waylo Voice until one of them hangs up, and the connected minutes are charged like the call's. `endSession` hangs up both. A warm transfer is refused while a person has taken over the call.
+
+3a. **Pass callers to another agent, only if the person wants it.** An `agent_handoff` tool lets the agent hand the call to another agent in the workspace, which takes it over. It works on any call its `callMode` allows (default `any`), and some calls refuse it: `references/mcp-tools.md` says when.
+   - The other agent gets the conversation so far and the call's variables, but runs on its own prompt and tools, without the call's `instructions` or `openingLine`. Give it its own `end_call` tools and ending rules (step 2).
+   - Create it with `createTool` (`config.targetAgentId`), attach it with `assignAgentTool`, and put the same rule for when to hand off in the agent's prompt. Its config is in `references/mcp-tools.md`.
+
 4. **Get a number.** Ask the person before buying: a number is charged every month until it is released. If a renewal leaves the balance below zero, the number is held and its calls are refused while the balance is short; still unpaid at the next renewal, the number is released and lost.
    - `getPhoneNumberPurchaseSettings`: `enabled` must be `true`.
    - `searchAvailablePhoneNumbers` with a US `areaCode` returns numbers with their `monthlyPrice`. Quote that price to the person. Busy area codes are often sold out: when one returns nothing, try a few others before going back to the person, and say which ones had numbers.
@@ -208,20 +213,29 @@ Before a sales call:
 
 Messages are only in the transcripts, which are deleted within 7 days. When the person asks for their messages:
 
-1. `listSessions` with `workspaceId`, `agentId` and `from` (the last check, or 7 days back), page by page until you have read every page. Keep the ones with `direction: "inbound"`.
+1. `listSessions` with `workspaceId`, `involvedAgentId` and `from` (the last check, or 7 days back), page by page until you have read every page. Keep the ones with `direction: "inbound"`.
 2. `listTranscripts` for each.
-3. Report the caller's name, callback number, message and urgency. A session with `endReason: "transferred"` was put through to a person (the number in the agent's `transfer_call` tool): say so, and report what was said before. A line with `audience: "person"` is a warm transfer's brief to that person, which the caller didn't hear. When the caller said "this number", report the session's `fromAddress`. If the person transfers calls to this line from another number, say that it may be the transferring number, not the caller's.
+3. Report the caller's name, callback number, message and urgency. Then:
+   - **Put through to a person** (`endReason: "transferred"`): say so, and report what was said before. The number is in the `transfer_call` tool of the agent that had the call last: the last `handoffs` entry's `toAgentId`, or `agentId` when `handoffs` is empty.
+   - **A warm transfer's brief:** a line with `audience: "person"` was heard only by the person who answered, not the caller.
+   - **"This number":** report the session's `fromAddress`. If the person transfers calls to this line from another number, say it may be the transferring number, not the caller's.
+   - **Passed between agents** (`handoffs` not empty):
+     - Each entry says which agent took over and when (`createdAt`). Transcript lines don't name the agent: compare a line's `startedAt` with `createdAt` to tell whose part it is.
+     - Don't report the other agent's part as a message.
+     - Judge by the last entry (`handoffs` is oldest first). If its `toAgentId` is this agent, report a message as for any call.
+     - Otherwise the caller was handed on: report the call as handed to the last entry's `toAgentName` (or `toAgentId` when the name is null), with what the caller asked for.
+     - If this agent confirmed a message before handing the caller on, report that message too.
 
 ## Reading what happened
 
 - Transcripts are kept for the workspace's `retention.effectiveDays` (`getWorkspace`), at most 7 days. No audio is recorded.
-- `getSession`: status, `endReason`, the transcript, the disclosure version the call was set to play (a call can end before it plays), the call's `instructions` and `openingLine` as sent, and usage.
+- `getSession`: status, `endReason`, the transcript, the disclosure version the call was set to play (a call can end before it plays), the call's `instructions` and `openingLine` as sent, usage, and `handoffs`: each transfer to another agent, oldest first. `agentId` stays the agent the call started with.
 - `listTranscripts`: the transcript alone, oldest first.
-- `listSessions`: filter by `agentId`, `phoneNumberId`, `status`, and a `from`/`to` time window.
+- `listSessions`: filter by `agentId`, `involvedAgentId` (sessions the agent answered or was transferred into), `phoneNumberId`, `status`, and a `from`/`to` time window.
 - `endReason: "caller_goodbye"` is also what a call ended by the agent's `end_call` reports.
 - `endReason: "transferred"`: the agent put the caller through to a person. A cold transfer left Waylo Voice; a warm one stays connected through Waylo Voice until one of them hangs up.
 - A transcript line with `audience: "person"` is a warm transfer's brief, heard only by the person who answered.
-- `getSessionEvents` (workspace admins only) shows each transfer try: `transfer_started`, then `transfer_connected` or `transfer_failed` with a `code` of `no_answer`, `busy`, `refused` or `failed`. A warm one adds `transfer_answered` before `transfer_connected`, and `transfer_ended` when the connected call ends, with a `code` of `caller_hangup`, `person_hangup`, `room_closed`, `max_duration` or `client_end`.
+- `getSessionEvents` (workspace admins only) shows each transfer try: `transfer_started`, then `transfer_connected` or `transfer_failed` with a `code` of `no_answer`, `busy`, `refused` or `failed`. A warm one adds `transfer_answered` before `transfer_connected`, and `transfer_ended` when the connected call ends, with a `code` of `caller_hangup`, `person_hangup`, `room_closed`, `max_duration` or `client_end`. A transfer to another agent shows as `agent_handed_off`.
 - `endReason: "caller_objected"`: the other side objected to talking to an AI or to the call being recorded or transcribed. The agent ends the call, and what they say from then on is not kept, so the transcript can stop there.
 
 ## Rules
