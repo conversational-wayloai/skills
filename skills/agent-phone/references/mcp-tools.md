@@ -31,9 +31,11 @@ The tools of the Waylo Voice MCP server this skill uses. Each tool's own descrip
 - **searchAvailablePhoneNumbers**: US local numbers in an `areaCode`, with `monthlyPrice`.
 - **purchasePhoneNumber**: buy a number into the workspace, optionally assigned to `agentId`. Charged monthly.
 - **listPhoneNumbers** / **getPhoneNumber**: numbers with their assigned agent.
-- **updatePhoneNumber**: rename a number, or assign or unassign its agent (`agentId`, `null` to unassign).
+- **updatePhoneNumber**: rename a number, assign or unassign its agent (`agentId`, `null` to unassign), or retire and restore an imported number (`active`).
 - **releasePhoneNumber**: give a number back. It cannot be undone.
-- **listTelephonyConnections** / **resyncTelephonyConnection**: the Waylo Voice phone connection, and its repair.
+- **listTelephonyConnectionNumbers**: the numbers a connected Twilio account owns, each with a `status` that says whether it is free to import.
+- **importPhoneNumber**: import a number from the person's own Twilio connection into the workspace (`provider`, `connectionId`, `workspaceId`, `e164`; optional `name`, `agentId`). It replaces the number's call routing in Twilio.
+- **listTelephonyConnections** / **resyncTelephonyConnection**: the phone connections, Waylo Voice's and the person's own Twilio account, and their repair. Each carries `transfers`: `cold` and `warm`, each `ready` or `not_ready`, and `reason`, why setting transfers up last failed. A resync turns transfers on for an existing connection.
 
 ## Calls
 

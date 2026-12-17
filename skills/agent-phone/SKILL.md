@@ -24,7 +24,7 @@ Organization
 └── Workspace
     ├── Agent          name, prompt, greeting, voice, models, disclosures, tools
     ├── Tool           end_call: lets the agent hang up; transfer_call: puts a caller through to a phone number; agent_handoff: passes the call to another agent
-    ├── Phone number   bought through Waylo Voice; one assigned agent answers it
+    ├── Phone number   bought through Waylo Voice, or imported from the person's own Twilio account; one assigned agent answers it
     └── Session        one call: status, transcript, events, usage
 ```
 
@@ -80,11 +80,12 @@ Organization
      `description` is required and says when to transfer; put the same rule in the agent's prompt. `handoffMessage` (up to 500 characters) is optional: without it, the agent says a short line of its own. The tool is for calls the agent answers only.
 
      A warm one adds `mode` and what the brief says: `"config": { "phoneNumber": "+14155550123", "mode": "warm", "briefSource": "summary" }` has the agent sum up the call; `"briefSource": "message"` with `"briefMessage": "…"` (up to 500 characters) says that line as written. A summary can add things that didn't happen, especially after a short call: use `message` when the person needs exact wording.
-   - It works only on calls to a number bought through Waylo Voice: never on calls the agent places, nor on web or dashboard test sessions.
+   - It works on calls to a number bought through Waylo Voice, and to a number imported from the person's own Twilio account once its connection is ready: in `listTelephonyConnections`, that connection's `transfers` says `cold: "ready"`, and `warm: "ready"` too for a warm transfer. Never on calls the agent places, nor on web or dashboard test sessions.
+     - On `not_ready`, `transfers.reason` says why; when the connection's `status` is `failed`, its `statusReason` does. A null reason on an active connection means transfers aren't set up on its current trunk yet, with no failure recorded. Run `resyncTelephonyConnection` on that connection, then read `listTelephonyConnections` again: a resync can answer before the work is done. When the reason asks for another API key, an owner or admin of the Organization sets it in the web app at https://app.waylovoice.ai/telephony-connections; changing the key alone doesn't turn transfers on, so resync after it.
    - The number must be a US number. Emergency, premium and unpriced numbers are refused when the tool is created (`403 BLOCKED_DESTINATION`). A number that is active in Waylo Voice, in any Organization, is accepted, but every transfer to it fails.
    - The number rings for up to 60 seconds. When it is busy, nobody answers or the transfer fails, the caller stays with the agent, which tells them. A call tries at most 3 times.
    - Cold: when the person answers, the call leaves Waylo Voice: the session ends `transferred`, and the transcript stops there. The person who answers sees the caller's number.
-   - Warm: the person sees the agent's Waylo Voice number, not the caller's. The caller waits while the phone rings and the agent briefs the person (up to 30 seconds), then the two are connected. The session ends `transferred` and the transcript stops there, but the call stays in Waylo Voice until one of them hangs up, and the connected minutes are charged like the call's. `endSession` hangs up both. A warm transfer is refused while a person has taken over the call.
+   - Warm: the person sees the number the caller called, not the caller's. The caller waits while the phone rings and the agent briefs the person (up to 30 seconds), then the two are connected. The session ends `transferred` and the transcript stops there, but the call stays in Waylo Voice until one of them hangs up, and the connected minutes are charged like the call's. `endSession` hangs up both. A warm transfer is refused while a person has taken over the call.
 
 3a. **Pass callers to another agent, only if the person wants it.** An `agent_handoff` tool lets the agent hand the call to another agent in the workspace, which takes it over. It works on any call its `callMode` allows (default `any`), and some calls refuse it: `references/mcp-tools.md` says when.
    - The other agent gets the conversation so far and the call's variables, but runs on its own prompt and tools, without the call's `instructions` or `openingLine`. Give it its own `end_call` tools and ending rules (step 2).
@@ -95,6 +96,7 @@ Organization
    - `searchAvailablePhoneNumbers` with a US `areaCode` returns numbers with their `monthlyPrice`. Quote that price to the person. Busy area codes are often sold out: when one returns nothing, try a few others before going back to the person, and say which ones had numbers.
    - `purchasePhoneNumber` with `workspaceId`, `e164`, `name` and `agentId`. Expect `status: "active"`.
    - If the answer is lost, send the same request again: a repeat of a completed purchase returns the same number. Never search and buy a second one instead.
+   - **A number the person already has in their own Twilio account** can be imported instead of bought. It answers calls and takes transfers, but never places calls. An owner or admin of the Organization connects the account in the web app at https://app.waylovoice.ai/telephony-connections. Then `listTelephonyConnectionNumbers` on that connection lists its numbers, with a `status` that says whether each is free to import. `importPhoneNumber` with `provider: "twilio"`, the connection's `connectionId` (never the Waylo Voice connection's: that is a `422`), `workspaceId`, `e164`, `name` and `agentId`. Importing replaces the number's call routing in Twilio: ask the person first. To stop using an imported number, `updatePhoneNumber` with `active: false` retires it, and Twilio falls back to the number's own routing; a trunk it was on before is not restored. `releasePhoneNumber` is for bought numbers only.
 5. **Check the business information, only if it will place calls.** Waylo Voice refuses every call it places until the Organization has its business information: the legal name as registered with the state, the address and the purpose. Every disclosure names the business by that legal name.
    - Read it with `getTenantMe`: `businessInformation` is null until set. You can't set it: an owner of the Organization adds it in the web app at https://app.waylovoice.ai/settings/organization, under Business information. Never invent a legal name. If the person has no business, tell them you can't place calls for them.
    - Until it is set, calls the agent answers open with "Hi, you're talking to an AI assistant. This call is transcribed by an AI service."
@@ -151,7 +153,7 @@ These rules apply to everyone who places calls. The person placing the call is r
 - meet state rules for automated calls and telemarketing, registration and bonding included;
 - keep consent records for 5 years after the last call that relies on them.
 
-When someone on a phone call asks not to be called again, the agent confirms it and ends the call (`caller_goodbye`), and Waylo Voice adds their number to the workspace's do-not-call list: later calls to it are refused (`do_not_call`). Words said over the disclosure of a call the agent answers are not checked. If a transcript shows someone asking not to be called, tell the person and never call that number again.
+When someone on a phone call asks not to be called again, the agent confirms it and ends the call (`caller_goodbye`), and Waylo Voice adds their number to the workspace's do-not-call list: later calls to it are refused (`do_not_call`). This is checked on every phone call, over the disclosure too, except, among others, for words in the first 3 seconds of the disclosure on a call the agent answers: those count only if said again. If a transcript shows someone asking not to be called, tell the person and never call that number again.
 
 Don't place, and tell the person why:
 
@@ -236,6 +238,7 @@ Messages are only in the transcripts, which are deleted within 7 days. When the 
 - `endReason: "transferred"`: the agent put the caller through to a person. A cold transfer left Waylo Voice; a warm one stays connected through Waylo Voice until one of them hangs up.
 - A transcript line with `audience: "person"` is a warm transfer's brief, heard only by the person who answered.
 - `getSessionEvents` (workspace admins only) shows each transfer try: `transfer_started`, then `transfer_connected` or `transfer_failed` with a `code` of `no_answer`, `busy`, `refused` or `failed`. A warm one adds `transfer_answered` before `transfer_connected`, and `transfer_ended` when the connected call ends, with a `code` of `caller_hangup`, `person_hangup`, `room_closed`, `max_duration` or `client_end`. A transfer to another agent shows as `agent_handed_off`.
+- `getSessionEvents` shows `caller_opted_out` (category `session`) when someone asked not to be called again. Its `code` says where it was heard: `disclosure`, `turn`, `end_call`, `goodbye` or `session_end` (the last words as the call closed). It carries no words. It is absent when the agent's own opt-out tool caught the request: that shows as a `tool` event `call` with `subject: "waylo_opt_out"`.
 - `endReason: "caller_objected"`: the other side objected to talking to an AI or to the call being recorded or transcribed. The agent ends the call, and what they say from then on is not kept, so the transcript can stop there.
 
 ## Rules
@@ -269,6 +272,11 @@ Messages are only in the transcripts, which are deleted within 7 days. When the 
 - **`409` on a number:** only numbers bought through Waylo Voice can place calls, and not while held for an unpaid renewal.
 - **An outbound call ends `caller_inactive` with nothing heard from the callee:** the number may forward the call (for example a Twilio `<Dial>`) and answer before the phone rings, so the agent spoke to dead air. The fix is on the forwarding side: `answerOnBridge="true"` on the `<Dial>`, so the call is answered only when the phone is.
 - **A transfer fails with code `refused`:** read the call's events with `getSessionEvents`.
-  - No `transfer_started` before it: Waylo Voice refused it. Check, in order, that the number called is bought through Waylo Voice (`getPhoneNumber`: `source: "purchased"`), that the tool's number is not a Waylo Voice number, and that the call hadn't already tried 3 times.
-  - `transfer_started` before it: the carrier refused it. Run `resyncTelephonyConnection` on the Waylo Voice connection, then test again: older connections get transfers turned on by a resync.
+  - No `transfer_started` before it: Waylo Voice refused it. Check, in order:
+    - The number called is bought through Waylo Voice (`getPhoneNumber`: `source: "purchased"`) or, for `source: "imported"`, its connection (`connectionId`) is ready in `listTelephonyConnections` (step 3 of the setup). A connection that is not ready: follow `transfers.reason` and run `resyncTelephonyConnection` on it.
+    - The tool's number is not a Waylo Voice number.
+    - The call hadn't already dialed 3 transfers. A refused one doesn't count.
+    - The Organization's outbound calling isn't suspended (`getTenantMe`: `outboundSuspendedAt` is null). Waylo Voice suspends it; tell the person.
+    - No other transfer was in progress on the call, and, for a warm one, no person had taken the call over.
+  - `transfer_started` before it: the carrier refused it. Run `resyncTelephonyConnection` on the number's connection (`getPhoneNumber`: `connectionId`), then test again: older connections get transfers turned on by a resync.
 - **A released number is gone.** `releasePhoneNumber` gives it back to the carrier.
