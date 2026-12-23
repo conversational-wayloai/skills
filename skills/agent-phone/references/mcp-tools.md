@@ -14,7 +14,7 @@ The tools of the Waylo Voice MCP server this skill uses. Each tool's own descrip
 ## Agents
 
 - **listAgents** / **getAgent**: the agents, or one agent with its tools and disclosures.
-- **createAgent**: `workspaceId`, `name`, `greeting`, `systemPrompt`, `sttProvider`/`sttModel`, `llmProvider`/`llmModel`, `ttsProvider`/`ttsModel`/`ttsVoiceId`; optional `disclosures`, `language`, `timezone`.
+- **createAgent**: `workspaceId`, `name`, `greeting`, `systemPrompt`, `sttProvider`/`sttModel`, `llmProvider`/`llmModel`, `ttsProvider`/`ttsModel`/`ttsVoiceId`; optional `disclosures`, `language`, `timezone`. `language` is a code such as `en`, with an uppercase region where one is offered (`zh-TW`); the speech-to-text model, the voice model and the voice must each list that exact code (`zh` does not cover `zh-TW`), or it is refused with `400`.
 - **updateAgent**: change part of an agent. `toolIds` replaces the whole tool set; `disclosures` changes only the call types sent; `runtimeConfig`, when sent, replaces all of it.
 - **getProviderCatalog**: the models and voices an agent can use.
 
