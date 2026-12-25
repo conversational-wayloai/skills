@@ -1,7 +1,7 @@
 {
   "name": "waylo-voice",
-  "version": "0.1.0",
-  "description": "Waylo Voice skills and MCP server: give an AI agent a phone line that answers calls, places calls, and reports what was said.",
+  "version": "0.1.1",
+  "description": "Give an AI agent a US phone number with Waylo Voice. Its tools place real calls, buy numbers with account credit, publish agents, change saved credentials, and delete transcripts and other account data.",
   "author": { "name": "Waylo Voice" },
   "homepage": "https://docs.waylovoice.ai/",
   "documentationUrl": "https://docs.waylovoice.ai/mcp-server",
