@@ -4,7 +4,22 @@ Skills and the MCP server that let an AI agent work in Waylo Voice.
 
 | Skill | What it does |
 | --- | --- |
-| `agent-phone` | Give an agent a phone line: a voice agent with its own number that answers calls, places calls, and reports what was said. |
+| `agent-phone` | Give an agent a phone number: a voice agent with its own US number that answers calls, places calls, and reports what was said. |
+
+## What the MCP server's tools can do
+
+The plugin connects to the Waylo Voice MCP server at https://api.waylovoice.ai/mcp. Its tools act in your Waylo Voice account with your own role. They can:
+
+- **Send:** place real phone calls, speak in a live call, submit your business details to Twilio for caller ID review, and resend call results to an address you already saved.
+- **Publish:** put agent and tool changes live for real callers.
+- **Pay:** buy phone numbers, billed monthly, and place calls. Both use your account credit.
+- **Connect:** bring in a number from your own Twilio account, which points its calls to Waylo Voice.
+- **Delete:** erase transcripts, documents, a person's call records, your business profile, or a whole workspace. Releasing a phone number is permanent. They can also end a live call.
+- **Change access:** add, replace or turn off saved credentials, provider keys, signing secrets, phone connections and workspaces.
+
+They can't add or change the address of an outside server, web page or destination. An admin adds those in Waylo Voice, and the tools only use the ones already saved. During calls, your agents can send information to those saved services. The tools also can't create or revoke API keys, add or remove members, or edit the organization's profile.
+
+The `agent-phone` skill asks you before anything that costs money or can't be undone.
 
 ## Install
 

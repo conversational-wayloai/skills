@@ -1,9 +1,9 @@
 ---
 name: agent-phone
-description: Give an AI agent a phone line on Waylo Voice. Set up a voice agent with its own US phone number, have it answer calls and take messages, place calls for the user, check its messages, and read what was said. Use when the user wants a phone agent, a phone number for an agent, to call someone through an agent, to know if they have messages, or to check what happened on a call.
+description: Give an AI agent a phone number on Waylo Voice. Set up a voice agent with its own US phone number, have it answer calls and take messages, place calls for the user, check its messages, and read what was said. Use when the user wants a phone agent, a phone number for an agent, to call someone through an agent, to know if they have messages, or to check what happened on a call.
 ---
 
-# Waylo Voice phone line
+# Waylo Voice phone number
 
 Waylo Voice is a voice agent platform. This skill covers one thing it does: giving a voice agent its own phone number, so it answers calls, places calls you ask for, and keeps a transcript of each one for at most 7 days. For anything else, the docs index is https://docs.waylovoice.ai/llms.txt.
 
