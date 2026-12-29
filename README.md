@@ -13,7 +13,7 @@ The plugin connects to the Waylo Voice MCP server at https://api.waylovoice.ai/m
 - **Send:** place real phone calls, speak in a live call, submit your business details to Twilio for caller ID review, and resend call results to an address you already saved.
 - **Publish:** put agent and tool changes live for real callers.
 - **Pay:** buy phone numbers, billed monthly, and place calls. Both use your account credit.
-- **Connect:** bring in a number from your own Twilio account, which points its calls to Waylo Voice.
+- **Connect:** bring in a number from your own Twilio account, which points its calls to Waylo Voice. They can also set the US phone number that an agent transfers callers to.
 - **Delete:** erase transcripts, documents, a person's call records, your business profile, or a whole workspace. Releasing a phone number is permanent. They can also end a live call.
 - **Change access:** add, replace or turn off saved credentials, provider keys, signing secrets, phone connections and workspaces.
 
